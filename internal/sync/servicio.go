@@ -75,6 +75,10 @@ func (s *Servicio) EncolarCatalogo(ctx context.Context, db *sql.DB, recurso stri
 		return err
 	}
 	clientEventID := fmt.Sprintf("catalogo-%s-%d", recurso, entidadID)
+	payload, err = FusionarCampoJSON(payload, "client_event_id", clientEventID)
+	if err != nil {
+		return err
+	}
 	return s.outbox.Encolar(clientEventID, recurso, int(entidadID), payload)
 }
 

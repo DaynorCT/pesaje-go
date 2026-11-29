@@ -22,6 +22,10 @@ export function AlternarBalanza() {
   return window['go']['main']['App']['AlternarBalanza']();
 }
 
+export function AsegurarBalanzaSim() {
+  return window['go']['main']['App']['AsegurarBalanzaSim']();
+}
+
 export function Autenticar(arg1, arg2) {
   return window['go']['main']['App']['Autenticar'](arg1, arg2);
 }
@@ -76,6 +80,14 @@ export function GenerarReportePdf(arg1) {
 
 export function InicioResumen() {
   return window['go']['main']['App']['InicioResumen']();
+}
+
+export function InstalarDatosDemo() {
+  return window['go']['main']['App']['InstalarDatosDemo']();
+}
+
+export function ModoDesarrollo() {
+  return window['go']['main']['App']['ModoDesarrollo']();
 }
 
 export function PesajeActualizarRegistro(arg1) {

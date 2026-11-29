@@ -1,6 +1,6 @@
 {
   "_comentario_balanza": "Sin pesador: docs/balanza-pruebas.ejemplo.json o PESAJE_BALANZA_SIM=1",
-  "url": "http://localhost:3000",
+  "url": "http://localhost:8080",
   "apikey": "",
   "autoenviar": true,
   "modo_operacion": "INTEGRADO",

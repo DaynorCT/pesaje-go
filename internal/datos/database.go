@@ -117,7 +117,14 @@ func (d *Database) aplicarEsquemaYMigraciones() error {
 	if err := d.sembrarAdministrador(); err != nil {
 		return err
 	}
-	return d.sembrarConfigBalanzaPruebas()
+	if err := d.sembrarConfigBalanzaPruebas(); err != nil {
+		return err
+	}
+	if DatosDemoActivos() {
+		_, err := SembrarDatosDemo(context.Background(), d.db)
+		return err
+	}
+	return nil
 }
 
 func (d *Database) aplicarEsquema() error {
@@ -162,7 +169,7 @@ func (d *Database) sembrarAdministrador() error {
 
 // sembrarConfigBalanzaPruebas deja puerto SIM en bases nuevas sin fila (solo si PESAJE_BALANZA_SIM=1).
 func (d *Database) sembrarConfigBalanzaPruebas() error {
-	if os.Getenv("PESAJE_BALANZA_SIM") != "1" {
+	if !BalanzaSimActivadaPorEntorno() {
 		return nil
 	}
 	var n int

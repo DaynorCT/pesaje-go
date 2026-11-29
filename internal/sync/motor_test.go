@@ -71,8 +71,17 @@ func TestElPayloadDePesajeNoLlevaGuia(t *testing.T) {
 		Estado:        "ACTIVO",
 		EstadoBalanza: "FINALIZADO",
 	})
-	if strings.Contains(payload, "sync_event_id") || strings.Contains(payload, "client_event_id") {
-		t.Fatalf("ids de cola en payload: %s", payload)
+	if strings.Contains(payload, "sync_event_id") {
+		t.Fatalf("sync_event_id no debe ir en el payload: %s", payload)
+	}
+	if !strings.Contains(payload, "client_event_id") {
+		t.Fatalf("falta client_event_id para dedup web: %s", payload)
+	}
+	if !strings.Contains(payload, "id_origen") || strings.Contains(payload, "origen_id") {
+		t.Fatalf("campos origen/destino web: %s", payload)
+	}
+	if !strings.Contains(payload, "pesador_id") {
+		t.Fatalf("falta pesador_id: %s", payload)
 	}
 	if payload == "" || payload[0] != '{' {
 		t.Fatal("json")

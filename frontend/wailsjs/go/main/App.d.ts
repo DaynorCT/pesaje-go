@@ -12,6 +12,8 @@ export function AbrirSistemaWeb():Promise<main.AccionDTO>;
 
 export function AlternarBalanza():Promise<main.AccionDTO>;
 
+export function AsegurarBalanzaSim():Promise<main.AbmResultadoDTO>;
+
 export function Autenticar(arg1:string,arg2:string):Promise<main.LoginRespuesta>;
 
 export function AvisoLoginInicial():Promise<string>;
@@ -39,6 +41,10 @@ export function GenerarBoletaPdf(arg1:number):Promise<main.PdfResultadoDTO>;
 export function GenerarReportePdf(arg1:main.FiltroReporteDTO):Promise<main.PdfResultadoDTO>;
 
 export function InicioResumen():Promise<main.ResumenInicioDTO>;
+
+export function InstalarDatosDemo():Promise<main.AccionDTO>;
+
+export function ModoDesarrollo():Promise<boolean>;
 
 export function PesajeActualizarRegistro(arg1:main.ActualizarPesajeDTO):Promise<main.AccionDTO>;
 

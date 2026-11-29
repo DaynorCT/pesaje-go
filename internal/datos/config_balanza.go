@@ -1,8 +1,8 @@
 package datos
 
 import (
+	"context"
 	"database/sql"
-	"os"
 	"strings"
 
 	"sistema-pesaje/internal/balanza"
@@ -54,8 +54,34 @@ func (d *Database) ObtenerConfigBalanza() balanza.Config {
 
 // UsarBalanzaSimulada indica simulación (desarrollo o puerto SIM).
 func UsarBalanzaSimulada(cfg balanza.Config) bool {
-	if os.Getenv("PESAJE_BALANZA_SIM") == "1" {
+	if BalanzaSimActivadaPorEntorno() {
 		return true
 	}
 	return strings.EqualFold(strings.TrimSpace(cfg.PuertoCOM), "SIM")
+}
+
+// ForzarConfigBalanzaSIM persiste puerto SIM (p. ej. al arrancar en modo desarrollo).
+func ForzarConfigBalanzaSIM(ctx context.Context, db *sql.DB) error {
+	if db == nil || !BalanzaSimActivadaPorEntorno() {
+		return nil
+	}
+	var puerto sql.NullString
+	err := db.QueryRowContext(ctx, `SELECT puerto_com FROM config_balanza ORDER BY id DESC LIMIT 1`).Scan(&puerto)
+	if err == sql.ErrNoRows {
+		cfg := balanza.ConfigPorDefecto()
+		cfg.PuertoCOM = "SIM"
+		return GuardarConfigBalanza(ctx, db, cfg)
+	}
+	if err != nil {
+		return err
+	}
+	if strings.EqualFold(strings.TrimSpace(puerto.String), "SIM") {
+		return nil
+	}
+	cfg := balanza.ConfigPorDefecto()
+	if puerto.Valid {
+		cfg.PuertoCOM = puerto.String
+	}
+	cfg.PuertoCOM = "SIM"
+	return GuardarConfigBalanza(ctx, db, cfg)
 }

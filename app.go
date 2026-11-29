@@ -57,6 +57,7 @@ func (a *App) startup(ctx context.Context) {
 	}
 	a.db = base
 	a.auth = auth.NewService(base)
+	_ = datos.ForzarConfigBalanzaSIM(ctx, base.Conn())
 	a.activarVentanaLogin()
 }
 
@@ -207,20 +208,27 @@ func (a *App) AlternarBalanza() AccionDTO {
 		return AccionDTO{OK: false, Aviso: &AvisoDTO{Titulo: "Balanza", Mensaje: "Base de datos no disponible.", EsError: true}}
 	}
 	cfg := a.db.ObtenerConfigBalanza()
-	if !a.iniciarBalanza(cfg) {
-		msg := "No se pudo abrir el puerto " + cfg.PuertoCOM + "."
+	puertoAntes := cfg.PuertoCOM
+	if !a.conectarBalanzaPreferida() {
+		msg := "No se pudo abrir el puerto " + puertoAntes + "."
 		if a.balanzaSvc != nil {
 			if e := a.balanzaSvc.UltimoError(); e != "" {
 				msg = e
 			}
 		}
-		if datos.UsarBalanzaSimulada(cfg) {
+		cfg2 := a.db.ObtenerConfigBalanza()
+		if datos.UsarBalanzaSimulada(cfg2) {
 			msg = "No se pudo iniciar la báscula simulada."
 		}
-		return AccionDTO{OK: false, Aviso: &AvisoDTO{Titulo: "Balanza", Mensaje: msg}}
+		return AccionDTO{OK: false, Aviso: &AvisoDTO{Titulo: "Balanza", Mensaje: msg, EsError: true}}
 	}
+	cfg2 := a.db.ObtenerConfigBalanza()
 	est := a.construirEstado()
-	return AccionDTO{OK: true, Estado: &est}
+	dto := AccionDTO{OK: true, Estado: &est}
+	if strings.EqualFold(cfg2.PuertoCOM, "SIM") && !strings.EqualFold(strings.TrimSpace(puertoAntes), "SIM") {
+		dto.Aviso = &AvisoDTO{Titulo: "Balanza", Mensaje: "Sin puerto serial: simulador activo (peso aleatorio)."}
+	}
+	return dto
 }
 
 func (a *App) construirEstadoUnlocked() EstadoIntegradoDTO {

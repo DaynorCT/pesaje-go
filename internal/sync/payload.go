@@ -27,9 +27,8 @@ type PesajeParaEnvio struct {
 	FechaFinalizacion string
 }
 
-// PayloadPesaje JSON del pesaje finalizado para el centralizador (sin ids de cola).
+// PayloadPesaje JSON del pesaje finalizado para el centralizador.
 func PayloadPesaje(clientEventID string, p PesajeParaEnvio) string {
-	_ = clientEventID
 	neto := p.PesoNeto
 	if neto <= 0 && p.PesoBruto > p.Tara {
 		neto = p.PesoBruto - p.Tara
@@ -42,24 +41,31 @@ func PayloadPesaje(clientEventID string, p PesajeParaEnvio) string {
 	if balanza == "" {
 		balanza = "FINALIZADO"
 	}
+	idOrigen := referenciaID(p.OrigenID)
+	idDestino := referenciaID(p.DestinoID)
+	pesador := referenciaID(p.PesadorID)
 	cuerpo := map[string]any{
-		"pesaje_id":           p.ID,
-		"vehiculo_id":         p.VehiculoID,
-		"chofer_id":           referenciaID(p.ChoferID),
-		"proveedor_id":        referenciaID(p.ProveedorID),
-		"producto_id":         referenciaID(p.ProductoID),
-		"origen_id":           referenciaID(p.OrigenID),
-		"destino_id":          referenciaID(p.DestinoID),
-		"peso_bruto":          p.PesoBruto,
-		"tara":                p.Tara,
-		"peso_neto":           neto,
-		"costo_bs":            p.CostoBs,
-		"flete_bs_pendiente":  p.FleteBsPendiente,
-		"estado":              estado,
-		"estado_balanza":      balanza,
-		"fecha_creacion":      p.FechaCreacion,
-		"fecha_finalizacion":  p.FechaFinalizacion,
-		"operador_id":         referenciaID(p.PesadorID),
+		"pesaje_id":          p.ID,
+		"vehiculo_id":        p.VehiculoID,
+		"chofer_id":          referenciaID(p.ChoferID),
+		"proveedor_id":       referenciaID(p.ProveedorID),
+		"producto_id":        referenciaID(p.ProductoID),
+		"id_origen":          idOrigen,
+		"id_destino":         idDestino,
+		"peso_bruto":         p.PesoBruto,
+		"tara":               p.Tara,
+		"peso_neto":          neto,
+		"costo_bs":           p.CostoBs,
+		"flete_bs_pendiente": p.FleteBsPendiente,
+		"estado":             estado,
+		"estado_balanza":     balanza,
+		"fecha_creacion":     p.FechaCreacion,
+		"fecha_finalizacion": p.FechaFinalizacion,
+		"pesador_id":         pesador,
+		"origen":             "ESCRITORIO",
+	}
+	if clientEventID != "" {
+		cuerpo["client_event_id"] = clientEventID
 	}
 	guia := strings.TrimSpace(p.Guia)
 	if guia != "" {

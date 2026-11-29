@@ -1,7 +1,7 @@
 package main
 
 import (
-	"os"
+	"context"
 	"strings"
 
 	"sistema-pesaje/internal/balanza"
@@ -16,14 +16,7 @@ func (a *App) detenerBalanza() {
 }
 
 func (a *App) crearLector(cfg balanza.Config) balanza.LectorPeso {
-	if a.db != nil && datos.UsarBalanzaSimulada(cfg) {
-		return balanza.NuevaFuenteSimulada()
-	}
-	if strings.EqualFold(cfg.PuertoCOM, "SIM") {
-		return balanza.NuevaFuenteSimulada()
-	}
-	// En macOS sin puerto, permitir sim con variable de entorno al desarrollar.
-	if os.Getenv("PESAJE_BALANZA_SIM") == "1" {
+	if datos.UsarBalanzaSimulada(cfg) {
 		return balanza.NuevaFuenteSimulada()
 	}
 	return balanza.NuevoLectorSerie(cfg)
@@ -44,7 +37,32 @@ func (a *App) iniciarBalanza(cfg balanza.Config) bool {
 	}
 	a.balanzaSvc = svc
 	a.muIntegrado.Lock()
-		a.integrado.conectado = true
-		a.muIntegrado.Unlock()
+	a.integrado.conectado = true
+	a.muIntegrado.Unlock()
 	return true
+}
+
+// conectarBalanzaPreferida intenta serie; si falla COM*, pasa a SIM (peso aleatorio) para pruebas.
+func (a *App) conectarBalanzaPreferida() bool {
+	if a.db == nil {
+		return false
+	}
+	ctx := context.Background()
+	_ = datos.ForzarConfigBalanzaSIM(ctx, a.db.Conn())
+	cfg := a.db.ObtenerConfigBalanza()
+	if a.iniciarBalanza(cfg) {
+		return true
+	}
+	if datos.UsarBalanzaSimulada(cfg) {
+		return false
+	}
+	puerto := strings.ToUpper(strings.TrimSpace(cfg.PuertoCOM))
+	if !strings.HasPrefix(puerto, "COM") {
+		return false
+	}
+	cfg.PuertoCOM = "SIM"
+	if err := datos.GuardarConfigBalanza(ctx, a.db.Conn(), cfg); err != nil {
+		return false
+	}
+	return a.iniciarBalanza(cfg)
 }

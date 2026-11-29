@@ -233,6 +233,8 @@ export function montarPesaje(host: HTMLElement, montaje?: MontarPesajeOpciones):
   let alCambiarChofer: () => Promise<void> = async () => {};
   let alCambiarVehiculo: () => Promise<void> = async () => {};
   let sincronizarConexionBalanza: (conectado: boolean) => void = () => {};
+  /** Evita que actualizar el switch desde el poll dispare conectar/desconectar. */
+  let sincronizandoSwitchBalanza = false;
   let gridDatos: HTMLElement | undefined;
   let dlgRapido: HTMLDialogElement | undefined;
   let formRapido: HTMLFormElement | undefined;
@@ -258,6 +260,7 @@ export function montarPesaje(host: HTMLElement, montaje?: MontarPesajeOpciones):
 
   sincronizarConexionBalanza = (conectado: boolean) => {
     const sw = qs<HTMLInputElement>('#sw-balanza');
+    sincronizandoSwitchBalanza = true;
     const tip = conectado ? 'Desconectar balanza' : 'Conectar balanza';
     sw.checked = conectado;
     sw.setAttribute('aria-checked', conectado ? 'true' : 'false');
@@ -268,6 +271,9 @@ export function montarPesaje(host: HTMLElement, montaje?: MontarPesajeOpciones):
     const pill = qs('#estado-conexion');
     pill.textContent = conectado ? 'CONECTADO' : 'DESCONECTADO';
     pill.className = `estado-etiqueta ${conectado ? 'estado-etiqueta--activo' : 'estado-etiqueta--inactivo'}`;
+    queueMicrotask(() => {
+      sincronizandoSwitchBalanza = false;
+    });
   };
 
   aplicarEstado = (e: EstadoPane) => {
@@ -566,6 +572,7 @@ export function montarPesaje(host: HTMLElement, montaje?: MontarPesajeOpciones):
   const swBalanza = qs<HTMLInputElement>('#sw-balanza');
   swBalanza.addEventListener('click', (ev) => ev.stopPropagation());
   swBalanza.addEventListener('change', () => {
+    if (sincronizandoSwitchBalanza) return;
     const previo = !swBalanza.checked;
     void PesajeAlternarBalanza().then(async (r) => {
       const acc = r as AccionPesaje;

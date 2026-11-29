@@ -9,6 +9,7 @@ Port del módulo Java `:pesaje` (`../jacobitus-escritorio/pesaje`) a **Go + Wail
 | [`odd/tasks/pesaje-go.md`](odd/tasks/pesaje-go.md) | Spec **ODD**: requisitos S1–S6, tareas T1–T12, bitácora |
 | [`docs/T12-VERIFICACION.md`](docs/T12-VERIFICACION.md) | Checklist paridad Java vs Go + mapa de tests |
 | [`README-WINDOWS.md`](README-WINDOWS.md) | Build e instalación en clientes Windows |
+| [`../sistema-pesaje-go-web/README.md`](../sistema-pesaje-go-web/README.md) | Servidor centralizador: API, CRUD web, sync |
 | [`docs/balanza-pruebas.ejemplo.json`](docs/balanza-pruebas.ejemplo.json) | Báscula simulada (`SIM`) sin hardware |
 
 ---
@@ -140,6 +141,15 @@ Frontend (Vite) en caliente; bindings Go vía Wails.
 
 ### Báscula en desarrollo (sin pesador real)
 
+Guía completa: [`docs/desarrollo-sin-balanza.md`](docs/desarrollo-sin-balanza.md).
+
+```bash
+export PESAJE_MODO_DESARROLLO=1   # SIM + catálogos demo en DB nueva
+wails dev
+```
+
+Solo báscula simulada:
+
 ```bash
 export PESAJE_BALANZA_SIM=1
 wails dev
@@ -176,6 +186,76 @@ Cross-compile desde macOS:
 | `scripts/` | Build Windows, `verify.sh`, utilidades CSS desde JavaFX |
 | `odd/tasks/pesaje-go.md` | Spec ODD migración |
 | `docs/` | Verificación T12, ejemplos de config |
+
+### Árbol actual (resumen)
+
+```text
+pesaje-go/
+├── main.go                 # Wails, expone struct App
+├── app.go                  # Login, modo integrado, sesión
+├── app_shell.go            # Ventanas y navegación shell
+├── app_pesaje.go           # Pesaje operativo
+├── app_abm.go              # ABM catálogos + config báscula
+├── app_balanza.go          # Lector RS232 / SIM
+├── app_reportes.go         # Inicio, reportes, boleta PDF
+├── app_sync.go             # Cola sync → servidor web
+├── app_modo_sync.go        # web | offline_first en config.json
+├── frontend/src/
+│   ├── login.ts, modo-integrado.ts, shell.ts, navegacion.ts
+│   └── modulos/            # Una pantalla por archivo .ts
+├── internal/
+│   ├── datos/              # SQLite: fuente de verdad local
+│   ├── sync/               # outbox + motor HTTP
+│   ├── balanza/, auth/, reportes/, modelo/, config/
+└── ../sistema-pesaje-go-web/   # Centralizador (repo hermano)
+```
+
+## Rol en el ecosistema
+
+| Repo | Rol **principal** | Base de datos |
+|------|---------------------|---------------|
+| **pesaje-go** (este) | Cliente de **planta**: báscula, pesaje, offline, PDF boleta | `pesaje.db` local |
+| **[sistema-pesaje-go-web](../sistema-pesaje-go-web/)** | **Centralizador**: usuarios web, administración, API sync | `servidor.db` |
+
+- **Modo `web`**: catálogos desde el centralizador (pull); pesajes finalizados **suben** por sync.
+- **Modo `offline_first`**: la planta **crea** maestros locales y los **sube** en cola (antes que pesajes).
+
+Contrato HTTP: README del servidor (`/api/auth/token`, `/api/pesajes`, `/api/sync/{recurso}`, `/api/pesajes/ultimo-peso`).
+
+## Arquitectura CRUD por módulo (escritorio)
+
+```text
+  modulos/*.ts  ──►  app_*.go  ──►  internal/datos  ──►  SQLite
+```
+
+Sin REST en escritorio: solo **bindings Wails**. Leyenda: **L** listar, **C** crear, **R** leer, **U** actualizar, **E** estado, **F** finalizar.
+
+| Menú (`navegacion.ts`) | UI | Binding | Datos | CRUD | Sync (si hay URL) |
+|------------------------|-----|---------|-------|------|-------------------|
+| Login | `login.ts` | `app.go` | `auth` | auth | Prepara sync con credencial web |
+| Integrado | `modo-integrado.ts` | `app.go`, `app_balanza.go` | `balanza` | peso vivo | `ultimo-peso` |
+| Inicio | `modulos/inicio.ts` | `app_reportes.go` | métricas | L | — |
+| Pesaje | `modulos/pesaje.ts` | `app_pesaje.go` | `pesajes` | L,R,C,U,E,**F** | Encola al finalizar; quick-add → cola catálogo |
+| Usuarios, Empresas | `catalogos.ts`, `abm.ts` | `app_abm.go` | `abm.go` | L,C,U | Empresas/usuarios **no** van en sync |
+| Catálogos | idem | `app_abm.go` | `abm.go` | L,C,U | `encolarCatalogoWeb` + `pendiente_push` |
+| Reportes | `modulos/reportes.ts` | `app_reportes.go` | `reportes` | L + PDF | — |
+| Boleta config | `boleta-config.ts` | `app_reportes.go` | config DB | R,U | — |
+| Balanza config | `modulos/balanza.ts` | `app_abm.go` | `config_balanza` | R,U | Solo local |
+| Sync | integrado/shell | `app_sync.go` | `internal/sync` | cola | `SincronizarAhora` |
+
+### Qué tocar para cambiar un módulo
+
+| Cambio | Empezar | Después | Evitar |
+|--------|---------|---------|--------|
+| UX pantalla | `frontend/src/modulos/*.ts` | `app_*.go` | SQL en TS |
+| Reglas peso | `internal/modelo/` | `app_pesaje.go` | — |
+| Persistencia | `internal/datos/`, `schema.sql` | DTOs en `app_*.go` | Copiar lógica del servidor web |
+| PDF | `internal/reportes/` | `app_reportes.go` | — |
+| Báscula | `internal/balanza/`, `app_balanza.go` | ABM config | — |
+| Sync nube | `internal/sync/`, `config.json` | `app_sync.go` | — |
+| Menú | `navegacion.ts`, `shell.ts` | — | — |
+
+**Capa principal en planta:** `internal/datos` (negocio); `app_*.go` = adaptadores; TS = presentación.
 
 ## Estilos y paridad visual
 
